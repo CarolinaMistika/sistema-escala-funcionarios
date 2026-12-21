@@ -237,6 +237,28 @@ rotasEscala.put('/dia', exigirGerente, (req, res) => {
   res.json({ ok: true });
 });
 
+/** Resumo para o painel: dias futuros com buraco de cobertura. */
+rotasEscala.get('/buracos', exigirGerente, (_req, res) => {
+  const linhas = db
+    .prepare(
+      `SELECT e.data, e.ausencia_tipo, f.nome AS funcionario_nome, e.funcionario_id
+       FROM escala_dias e JOIN funcionarios f ON f.id = e.funcionario_id
+       WHERE e.status = 'sem_cobertura' AND e.data >= ?
+       ORDER BY e.data LIMIT 100`,
+    )
+    .all(hoje()) as { data: string; ausencia_tipo: string | null; funcionario_nome: string; funcionario_id: number }[];
+  res.json({
+    total: linhas.length,
+    buracos: linhas.map((l) => ({
+      data: l.data,
+      diaFormatado: formatarData(l.data),
+      funcionarioId: l.funcionario_id,
+      funcionarioNome: l.funcionario_nome,
+      ausenciaTipo: l.ausencia_tipo,
+    })),
+  });
+});
+
 /** Sugestões de substituto para um dia sem cobertura. */
 rotasEscala.get('/sugestoes', exigirGerente, (req, res) => {
   const data = dataSchema.parse(req.query.data);

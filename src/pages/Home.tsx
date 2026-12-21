@@ -38,6 +38,8 @@ export default function Home() {
   const navigate = useNavigate();
   const [usuario, setUsuario] = useState<UsuarioSessao | null>(null);
   const [naoLidas, setNaoLidas] = useState(0);
+  const [pendencias, setPendencias] = useState(0);
+  const [buracos, setBuracos] = useState(0);
 
   useEffect(() => {
     api
@@ -50,6 +52,20 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
+  const ehGestao = usuario?.papel === 'admin' || usuario?.papel === 'gerente';
+
+  useEffect(() => {
+    if (!ehGestao) return;
+    api
+      .get<{ solicitacoes: unknown[] }>('/api/solicitacoes/pendentes')
+      .then((r) => setPendencias(r.solicitacoes.length))
+      .catch(() => {});
+    api
+      .get<{ total: number }>('/api/escala/buracos')
+      .then((r) => setBuracos(r.total))
+      .catch(() => {});
+  }, [ehGestao]);
+
   const sair = async () => {
     await api.post('/api/auth/sair', {}).catch(() => {});
     falar('Você saiu do sistema.');
@@ -57,7 +73,6 @@ export default function Home() {
   };
 
   const primeiroNome = usuario?.nome.split(' ')[0];
-  const ehGestao = usuario?.papel === 'admin' || usuario?.papel === 'gerente';
   const ehFuncionario = usuario?.papel === 'funcionario';
   const ehAdmin = usuario?.papel === 'admin';
 
@@ -114,6 +129,27 @@ export default function Home() {
               <CartaoAcao rotulo="Meu ponto" descricao="Histórico das suas batidas" icone={ClipboardList} caminho="/meu-ponto" fala="Meu ponto. Histórico das suas batidas." />
             </div>
           </section>
+        )}
+
+        {ehGestao && (pendencias > 0 || buracos > 0) && (
+          <div role="alert" className="flex flex-col gap-1 rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3">
+            {pendencias > 0 && (
+              <p className="text-lg font-bold text-amber-900">
+                {pendencias} solicitação(ões) esperando aprovação —{' '}
+                <button type="button" className="underline" onClick={() => navigate('/aprovacoes')}>
+                  ver aprovações
+                </button>
+              </p>
+            )}
+            {buracos > 0 && (
+              <p className="text-lg font-bold text-amber-900">
+                {buracos} dia(s) futuros sem cobertura —{' '}
+                <button type="button" className="underline" onClick={() => navigate('/escala')}>
+                  ver a escala
+                </button>
+              </p>
+            )}
+          </div>
         )}
 
         {ehGestao && (
