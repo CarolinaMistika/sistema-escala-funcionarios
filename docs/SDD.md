@@ -62,7 +62,7 @@ Decisões confirmadas:
 
 - a localização é **somente registrada** para conferência — o sistema **não** bloqueia batida fora da empresa nesta versão. Endereço/raio da empresa fica como evolução futura;
 - **não há falta automática**: quem não bate o ponto de entrada gera **alerta ao dono/gerente** ("X não bateu ponto hoje"), e a falta é marcada manualmente;
-- **não se mede atraso na v1**: a batida registra a hora real; o ranking de análise não calcula minutos de atraso.
+- **atraso e horas devendo medidos na análise** (decisão revista): a batida registra a hora real e a análise calcula minutos de atraso na entrada vs. o turno (tolerância de 5 min para contar como "dia atrasado"), horas devendo (falta injustificada desconta a jornada do dia; dia com par entrada+saída compara trabalhado vs. previsto) e saldo extra, além de gráficos e frequência dia a dia por funcionário.
 
 ### 2.5 Recálculo — marca buraco e sugere substituto
 

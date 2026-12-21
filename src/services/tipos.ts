@@ -122,7 +122,21 @@ export interface RankingPresenca {
   atestados: number;
   buracos: number;
   presencaPct: number | null;
+  atrasoMinTotal: number;
+  diasAtrasado: number;
+  mediaAtrasoMin: number | null;
+  devendoMin: number;
+  extrasMin: number;
   atencao: boolean;
+}
+
+export interface DiaFrequencia {
+  data: string;
+  status: string;
+  origem: string;
+  turno_nome: string | null;
+  turno_cor: string | null;
+  batidas: number;
 }
 
 // ---------- helpers de data ----------
