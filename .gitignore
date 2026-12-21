@@ -11,3 +11,6 @@ certs/
 # Artefatos do pacote de entrega
 pacote-cache/
 distribuicao/
+
+# logs locais de dev
+*.log
