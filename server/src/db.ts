@@ -123,6 +123,9 @@ const migracoes: Migracao[] = [
         status TEXT NOT NULL CHECK (status IN ('trabalha', 'folga', 'ferias', 'feriado', 'falta', 'atestado', 'sem_cobertura')),
         origem TEXT NOT NULL DEFAULT 'padrao' CHECK (origem IN ('padrao', 'manual', 'cobertura')),
         cobre_funcionario_id INTEGER REFERENCES funcionarios(id),
+        -- Quando status = 'sem_cobertura', guarda o motivo ('falta', 'atestado' ou 'ferias')
+        -- para restaurar o status correto depois que a cobertura é atribuída.
+        ausencia_tipo TEXT CHECK (ausencia_tipo IN ('falta', 'atestado', 'ferias')),
         atualizado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
         UNIQUE (funcionario_id, data)
       );
@@ -216,6 +219,15 @@ const migracoes: Migracao[] = [
         chaves_json TEXT NOT NULL,
         criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
       );
+    `,
+  },
+  {
+    versao: 2,
+    nome: 'funcionario-teto-extras',
+    // Limite diário de horas extras por pessoa (SDD 2.6: até 2h/dia é o
+    // padrão CLT, mas o dono pode permitir exceção por funcionário).
+    sql: `
+      ALTER TABLE funcionarios ADD COLUMN extras_diarios_max_min INTEGER NOT NULL DEFAULT 120;
     `,
   },
 ];

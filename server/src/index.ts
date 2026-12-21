@@ -8,11 +8,42 @@ import { middlewareErros } from './erros.js';
 import { rotasConfiguracoes } from './rotas/configuracoes.js';
 import { executarBackupDiario } from './backup.js';
 import { rotasAuth } from './rotas/auth.js';
+import { rotasTurnos } from './rotas/turnos.js';
+import { rotasPadroes } from './rotas/padroes.js';
+import { rotasFuncionarios } from './rotas/funcionarios.js';
+import { rotasFeriados } from './rotas/feriados.js';
+import { rotasEscala } from './rotas/escala.js';
+import { rotasPonto, verificarPontosAusentes } from './rotas/ponto.js';
+import { rotasSolicitacoes } from './rotas/solicitacoes.js';
+import { rotasFaltas } from './rotas/faltas.js';
+import { rotasNotificacoes } from './rotas/notificacoes.js';
+import { rotasRelatorios } from './rotas/relatorios.js';
+import { configurarWebPush, rotasPush } from './rotas/push.js';
 import { anexarUsuario, exigirLogin, limparSessoesVencidas } from './autenticacao.js';
 
 executarMigracoes();
 executarBackupDiario();
 limparSessoesVencidas();
+configurarWebPush();
+
+// Rotina periódica leve: sessões vencidas + alerta de ponto não batido.
+// Roda a cada 15 minutos; o primeiro ciclo acontece 1 minuto após subir.
+const QUINZE_MINUTOS = 15 * 60 * 1000;
+setTimeout(() => {
+  try {
+    verificarPontosAusentes();
+  } catch (erro) {
+    console.error('[rotina] erro ao verificar pontos ausentes:', erro);
+  }
+}, 60 * 1000);
+setInterval(() => {
+  try {
+    limparSessoesVencidas();
+    verificarPontosAusentes();
+  } catch (erro) {
+    console.error('[rotina] erro na verificação periódica:', erro);
+  }
+}, QUINZE_MINUTOS).unref();
 
 const app = express();
 // Limite alto: atestados e fotos podem ir em base64 no futuro.
@@ -45,6 +76,17 @@ app.get('/api/saude', (_req, res) => {
 
 app.use('/api/auth', rotasAuth);
 app.use('/api/configuracoes', rotasConfiguracoes);
+app.use('/api/turnos', rotasTurnos);
+app.use('/api/padroes', rotasPadroes);
+app.use('/api/funcionarios', rotasFuncionarios);
+app.use('/api/feriados', rotasFeriados);
+app.use('/api/escala', rotasEscala);
+app.use('/api/ponto', rotasPonto);
+app.use('/api/solicitacoes', rotasSolicitacoes);
+app.use('/api/faltas', rotasFaltas);
+app.use('/api/notificacoes', rotasNotificacoes);
+app.use('/api/relatorios', rotasRelatorios);
+app.use('/api/push', rotasPush);
 
 // Modo produção: quando existe a pasta dist/ (frontend buildado), o próprio
 // servidor entrega o sistema inteiro — páginas e API na mesma porta. No
