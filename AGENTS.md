@@ -69,3 +69,13 @@ no script (HMAC-SHA1, 30s) a partir do segredo de
 - Push: chaves VAPID geradas uma vez em `configuracoes`; `sw.js` trata `push`
   e `notificationclick`; inscrição na tela Notificações.
 - Atestados em `server/data/atestados/` (base64 no upload, arquivo no disco).
+- Imagem de fundo da tela de entrada: `configuracoes.login_fundo` (data URL);
+  GET público, PUT/DELETE só admin; padrão = `public/fundo-login.svg`.
+
+## Dados de teste
+
+`npx tsx server/scripts/massaDemo.ts` — popula 30 funcionários com ~30 dias
+de histórico (turnos, padrões 6x1/5x2, escalas projetadas, batidas de ponto,
+faltas, solicitações aprovadas/recusadas/pendentes, férias, coberturas e
+buracos futuros vivos). Idempotente: não roda se já houver funcionários.
+Logins: `<nome>.<sobrenome>` / `senha1234` (ex.: `ana.souza`).
