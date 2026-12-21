@@ -143,6 +143,12 @@ rotasPonto.post('/batida', exigirLogin, (req, res) => {
     throw new ErroNegocio(409, 'PONTO_COMPLETO', 'O ponto de hoje já está completo.');
   }
 
+  // Trava anti-clique-duplo: 30s entre batidas (SDD: rate limiting no ponto).
+  const ultima = batidas[batidas.length - 1];
+  if (ultima && Date.now() - Date.parse(ultima.batido_em.replace(' ', 'T')) < 30_000) {
+    throw new ErroNegocio(429, 'MUITO_RAPIDO', `A batida "${ROTULO_BATIDA[ultima.tipo]}" acabou de ser registrada. Espere alguns segundos.`);
+  }
+
   const temLocal = dados.lat != null && dados.lng != null;
   const r = db
     .prepare("INSERT INTO pontos (funcionario_id, tipo, lat, lng, precisao_m, origem) VALUES (?, ?, ?, ?, ?, 'proprio')")
