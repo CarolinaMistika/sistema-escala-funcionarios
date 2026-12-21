@@ -1,0 +1,13 @@
+node_modules/
+dist/
+backups/
+*.local
+server/data/
+.env
+
+# Chaves privadas do HTTPS local (nunca versionar)
+certs/
+
+# Artefatos do pacote de entrega
+pacote-cache/
+distribuicao/
