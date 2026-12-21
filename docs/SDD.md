@@ -472,13 +472,15 @@ Sino de notificações + interruptor de voz sempre no topo.
 
 ## 18. Pendências de decisão (perguntar antes de codar)
 
-1. **Ordem dos substitutos sugeridos**: por menos horas na semana, rodízio de quem cobriu por último, ou livre?
-2. **DSR**: folga semanal preferencialmente domingo — com que frequência o domingo pode ser trabalhado (ex.: 1 domingo de folga por mês)? Valor configurável?
-3. **GPS**: evoluir para raio obrigatório depois? (por enquanto só registra)
-4. **Foto do funcionário**: manter recurso de foto para reconhecimento visual (padrão papelaria)?
-5. **Auditoria**: log de quem alterou escala/ponto é obrigatório na v1?
-6. **Quantidade prevista** de funcionários (dimensiona paginação e performance do calendário geral).
-7. **Hora extra pré-autorizada**: cobertura estoura as 2h extras → bloqueio total ou o dono pode excepcionar?
+Decisões provisórias já aplicadas no código (revisar com o usuário):
+
+1. **Ordem dos substitutos sugeridos**: ~~aberto~~ → **decisão provisória**: ordenado por quem tem menos horas previstas nas 2 semanas ao redor do dia (`cobertura.ts`).
+2. **DSR**: ~~aberto~~ → **decisão provisória**: implementado como "nenhuma janela de 7 dias corridos sem folga" (rodízio livre, sem preferência obrigatória de domingo). Se a empresa exigir domingo de folga periódico, vira configuração nova.
+3. **GPS**: evoluir para raio obrigatório depois? (por enquanto só registra) — segue aberto, evolução futura.
+4. **Foto do funcionário**: ~~aberto~~ → **decisão provisória**: coluna `foto` existe no banco e `fotoUrl` na API, mas upload não está na v1.
+5. **Auditoria**: ~~aberto~~ → **decisão provisória**: fora da v1; a origem (`padrao`/`manual`/`cobertura`) e `registrado_por`/`marcado_por`/`respondido_por` já cobrem o essencial.
+6. **Quantidade prevista** de funcionários — segue aberto (consultar usuário).
+7. **Hora extra pré-autorizada**: ~~aberto~~ → **decisão provisória**: teto de extras é por funcionário (`extras_diarios_max_min`, padrão 2h) — o dono "excepciona" aumentando o teto do funcionário, sem exceção pontual por dia.
 
 ## 19. Próximos passos
 

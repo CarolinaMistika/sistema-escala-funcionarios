@@ -45,5 +45,27 @@ Verificação completa antes de commitar: lint + `npx tsc -b` +
 Nunca no banco real. Instância isolada:
 `ESCALA_DB=<temp>.db PORTA_API=<porta> ESCALA_BACKUP_DIR=<pasta temp> npx tsx server/src/index.ts`.
 Scripts `.mjs` com `fetch` (nunca curl com JSON no Git Bash). TOTP calculável
-no script (HMAC-SHA1, 30s) a partir da URL `otpauth://` de
+no script (HMAC-SHA1, 30s) a partir do segredo de
 `GET /api/auth/autenticador/preparar`.
+
+## Arquitetura do domínio
+
+- `server/src/motor/regrasTrabalhistas.ts` — validador CLT (44h/sem seg–dom,
+  8h/dia + extras, 11h interjornada, nenhuma janela de 7 dias sem folga).
+  Bloqueia criação de padrão, ajuste manual e cobertura violadora.
+- `server/src/motor/geradorEscala.ts` — materializa `escala_dias` a partir do
+  ciclo do padrão + âncora (`funcionario_escalas.data_inicio` = dia 1 do ciclo).
+  Nunca sobrescreve linhas existentes; marcadores (feriado/férias) reaplicados
+  por `reaplicarMarcadores`. Horizonte: `configuracoes.horizonte_meses` (3).
+- `server/src/motor/cobertura.ts` — sugestão de substitutos (folga no dia +
+  sem violação CLT; ordena por menos horas previstas) e `atribuirCobertura`.
+- **Ciclo do padrão no banco é camelCase** (`{tipo, turnoId}` em `ciclo_json`) —
+  o gerador lê camelCase, as colunas do banco seguem snake_case. Cuidado ao mexer.
+- Fluxo de ausência: dia `trabalha` → `sem_cobertura` (com `ausencia_tipo`)
+  → gestão escolhe substituto → dia do ausente vira `falta`/`atestado`/`ferias`
+  e o substituto ganha linha `origem='cobertura'`.
+- Ponto: sequência de batidas derivada do turno do dia (4 com intervalo, 2 sem).
+  GPS só registrado. Rotina de 15 min alerta ponto não batido (sem falta auto).
+- Push: chaves VAPID geradas uma vez em `configuracoes`; `sw.js` trata `push`
+  e `notificationclick`; inscrição na tela Notificações.
+- Atestados em `server/data/atestados/` (base64 no upload, arquivo no disco).
