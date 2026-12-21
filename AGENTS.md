@@ -31,5 +31,19 @@ componentes `ui/`, `ProtecaoRotas`, `LayoutSistema`, configs de build.
 
 ## Comandos
 
-_(a definir na Fase 0 — copiar padrão da papelaria: `dev:all`, `lint`,
-`typecheck:server`, `build`)_
+- `npm run dev:all` — frontend (Vite, 5173) + backend (Express, 3001) juntos
+- `npm run lint` — ESLint
+- `npx tsc -b` — typecheck do frontend
+- `npm run typecheck:server` — typecheck do backend
+- `npm run build` — build de produção (roda tsc -b antes)
+
+Verificação completa antes de commitar: lint + `npx tsc -b` +
+`npm run typecheck:server` + build.
+
+## Testes de API
+
+Nunca no banco real. Instância isolada:
+`ESCALA_DB=<temp>.db PORTA_API=<porta> ESCALA_BACKUP_DIR=<pasta temp> npx tsx server/src/index.ts`.
+Scripts `.mjs` com `fetch` (nunca curl com JSON no Git Bash). TOTP calculável
+no script (HMAC-SHA1, 30s) a partir da URL `otpauth://` de
+`GET /api/auth/autenticador/preparar`.
