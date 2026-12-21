@@ -1,5 +1,5 @@
 import { db } from '../db.js';
-import { hoje, somarDias, type DiaPlanejado, type TurnoHorario } from './regrasTrabalhistas.js';
+import { domingoDeFolga, ehDomingo, hoje, somarDias, type DiaPlanejado, type TurnoHorario } from './regrasTrabalhistas.js';
 
 /**
  * Gerador e mantenedor da escala materializada (`escala_dias`).
@@ -22,6 +22,7 @@ interface Vigencia {
   padrao_id: number;
   data_inicio: string;
   data_fim: string | null;
+  domingo_folga_n: number;
   ciclo: CicloDia[];
 }
 
@@ -44,12 +45,12 @@ function diffDias(de: string, ate: string): number {
 function vigenciasDoFuncionario(funcionarioId: number): Vigencia[] {
   const linhas = db
     .prepare(
-      `SELECT fe.id, fe.padrao_id, fe.data_inicio, fe.data_fim, p.ciclo_json
+      `SELECT fe.id, fe.padrao_id, fe.data_inicio, fe.data_fim, p.ciclo_json, p.domingo_folga_n
        FROM funcionario_escalas fe JOIN padroes_escala p ON p.id = fe.padrao_id
        WHERE fe.funcionario_id = ? AND fe.ativo = 1
        ORDER BY fe.data_inicio`,
     )
-    .all(funcionarioId) as { id: number; padrao_id: number; data_inicio: string; data_fim: string | null; ciclo_json: string }[];
+    .all(funcionarioId) as { id: number; padrao_id: number; data_inicio: string; data_fim: string | null; domingo_folga_n: number; ciclo_json: string }[];
   return linhas.map((l) => ({ ...l, ciclo: JSON.parse(l.ciclo_json) as CicloDia[] }));
 }
 
@@ -88,7 +89,13 @@ export function projetarFuncionario(funcionarioId: number, de: string, ate: stri
       const vig = vigencias.find((v) => v.data_inicio <= data && (v.data_fim === null || data <= v.data_fim));
       if (!vig || vig.ciclo.length === 0) continue;
       const posicao = ((diffDias(vig.data_inicio, data) % vig.ciclo.length) + vig.ciclo.length) % vig.ciclo.length;
-      const { trabalha, turnoId } = turnoDaPosicao(vig.ciclo, posicao);
+      let { trabalha, turnoId } = turnoDaPosicao(vig.ciclo, posicao);
+      // Folga dominical programada do padrão: a cada N domingos o dia vira
+      // folga mesmo caindo num dia de trabalho do ciclo (Lei 10.101/2000).
+      if (trabalha && ehDomingo(data) && domingoDeFolga(vig.data_inicio, vig.domingo_folga_n, data)) {
+        trabalha = false;
+        turnoId = null;
+      }
       const ehFeriado = feriadosFecha.has(data) || feriadosAnuais.has(data.slice(5));
       let status: string;
       let turno = turnoId;
@@ -215,6 +222,27 @@ export function reaplicarMarcadores(funcionarioId: number, de: string, ate: stri
 export function reaplicarMarcadoresTodos(de = hoje(), ate = horizonteProjecao()): void {
   const funcionarios = db.prepare('SELECT id FROM funcionarios WHERE ativo = 1').all() as { id: number }[];
   for (const f of funcionarios) reaplicarMarcadores(f.id, de, ate);
+}
+
+/**
+ * Refaz a projeção futura dos funcionários vinculados a um padrão.
+ * Apaga só os dias futuros gerados pelo padrão puro (trabalha/folga/feriado);
+ * ajustes manuais, coberturas, férias e ausências registradas são preservados.
+ * Usado quando o ciclo ou a folga dominical do padrão muda (SDD RFP-03).
+ */
+export function reprojetarPadrao(padraoId: number): void {
+  const vinculados = db
+    .prepare('SELECT DISTINCT funcionario_id FROM funcionario_escalas WHERE padrao_id = ? AND ativo = 1 AND data_fim IS NULL')
+    .all(padraoId) as { funcionario_id: number }[];
+  const limpar = db.prepare(
+    `DELETE FROM escala_dias WHERE funcionario_id = ? AND data >= ? AND origem = 'padrao'
+     AND status IN ('trabalha', 'folga', 'feriado')`,
+  );
+  for (const { funcionario_id } of vinculados) {
+    limpar.run(funcionario_id, hoje());
+    projetarFuncionario(funcionario_id, hoje(), horizonteProjecao());
+    reaplicarMarcadores(funcionario_id, hoje(), horizonteProjecao());
+  }
 }
 
 export function buscarTurno(turnoId: number): TurnoLinha | undefined {

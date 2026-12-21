@@ -15,6 +15,8 @@ export interface Padrao {
   id: number;
   nome: string;
   ativo: boolean;
+  /** A cada quantos domingos a folga cai no domingo (0 = não programada). */
+  domingoFolgaN: number;
   totalFuncionarios: number;
   ciclo: ({ tipo: 'folga' } | { tipo: 'turno'; turnoId: number; turnoNome: string })[];
   diasTrabalho: number;
@@ -137,6 +139,40 @@ export interface DiaFrequencia {
   turno_nome: string | null;
   turno_cor: string | null;
   batidas: number;
+}
+
+export interface PeriodoSerie {
+  rotulo: string;
+  presentes: number;
+  faltas: number;
+  atestados: number;
+  semRegistro: number;
+  buracos: number;
+  atrasoMin: number;
+  devendoMin: number;
+  presencaPct: number | null;
+}
+
+export interface DimensaoDiaSemana {
+  dia: number;
+  nome: string;
+  presentes: number;
+  faltas: number;
+  atestados: number;
+  presencaPct: number | null;
+  atrasoMedioMin: number | null;
+}
+
+export interface DimensaoTurno {
+  turnoId: number;
+  nome: string;
+  cor: string;
+  presentes: number;
+  faltas: number;
+  atestados: number;
+  buracos: number;
+  presencaPct: number | null;
+  atrasoMedioMin: number | null;
 }
 
 // ---------- helpers de data ----------

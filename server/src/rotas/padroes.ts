@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { exigirGerente } from '../autenticacao.js';
 import { ErroNegocio, naoEncontrado } from '../erros.js';
-import { validarSequencia, type DiaPlanejado, type TurnoHorario } from '../motor/regrasTrabalhistas.js';
-import { somarDias } from '../motor/regrasTrabalhistas.js';
+import { domingoDeFolga, ehDomingo, somarDias, validarSequencia, type DiaPlanejado, type TurnoHorario } from '../motor/regrasTrabalhistas.js';
+import { reprojetarPadrao } from '../motor/geradorEscala.js';
 
 /**
  * Padrões de escala: sequência do ciclo (folga ou turno) repetida no
@@ -21,12 +21,19 @@ const esquemaCicloDia = z.discriminatedUnion('tipo', [
 const esquemaPadrao = z.object({
   nome: z.string().trim().min(1, 'Informe o nome do padrão.'),
   ciclo: z.array(esquemaCicloDia).min(1, 'O ciclo precisa de pelo menos 1 dia.').max(31, 'O ciclo pode ter no máximo 31 dias.'),
+  domingoFolgaN: z
+    .number()
+    .int()
+    .min(0)
+    .max(3, 'A lei exige folga no domingo pelo menos 1 vez a cada 3 semanas. Escolha no máximo "a cada 3 domingos".')
+    .default(0),
 });
 
 interface PadraoLinha {
   id: number;
   nome: string;
   ciclo_json: string;
+  domingo_folga_n: number;
   ativo: number;
 }
 
@@ -47,6 +54,7 @@ function apresentar(p: PadraoLinha, turnos: Map<number, TurnoLinha>, contagemFun
     id: p.id,
     nome: p.nome,
     ativo: p.ativo === 1,
+    domingoFolgaN: p.domingo_folga_n,
     totalFuncionarios: contagemFunc.get(p.id) ?? 0,
     ciclo: ciclo.map((dia) =>
       dia.tipo === 'folga'
@@ -59,7 +67,7 @@ function apresentar(p: PadraoLinha, turnos: Map<number, TurnoLinha>, contagemFun
 }
 
 /** Simula o ciclo repetido por ~10 semanas e valida contra as regras CLT. */
-function validarCiclo(ciclo: { tipo: string; turnoId?: number }[], turnos: Map<number, TurnoLinha>): void {
+function validarCiclo(ciclo: { tipo: string; turnoId?: number }[], turnos: Map<number, TurnoLinha>, domingoFolgaN: number): void {
   for (const dia of ciclo) {
     if (dia.tipo === 'turno') {
       const t = turnos.get(dia.turnoId!);
@@ -78,6 +86,8 @@ function validarCiclo(ciclo: { tipo: string; turnoId?: number }[], turnos: Map<n
   for (let r = 0; r < repeticoes; r++) {
     for (const dia of ciclo) {
       if (dia.tipo === 'folga') {
+        dias.push({ data, trabalha: false, turno: null });
+      } else if (ehDomingo(data) && domingoDeFolga(base, domingoFolgaN, data)) {
         dias.push({ data, trabalha: false, turno: null });
       } else {
         const t = turnos.get(dia.turnoId!)!;
@@ -111,8 +121,10 @@ rotasPadroes.get('/', (_req, res) => {
 
 rotasPadroes.post('/', exigirGerente, (req, res) => {
   const dados = esquemaPadrao.parse(req.body);
-  validarCiclo(dados.ciclo, buscarTurnos());
-  const r = db.prepare('INSERT INTO padroes_escala (nome, ciclo_json) VALUES (?, ?)').run(dados.nome, JSON.stringify(dados.ciclo));
+  validarCiclo(dados.ciclo, buscarTurnos(), dados.domingoFolgaN);
+  const r = db
+    .prepare('INSERT INTO padroes_escala (nome, ciclo_json, domingo_folga_n) VALUES (?, ?, ?)')
+    .run(dados.nome, JSON.stringify(dados.ciclo), dados.domingoFolgaN);
   const criado = db.prepare('SELECT * FROM padroes_escala WHERE id = ?').get(r.lastInsertRowid) as PadraoLinha;
   res.status(201).json({ padrao: apresentar(criado, buscarTurnos(), new Map()) });
 });
@@ -122,13 +134,12 @@ rotasPadroes.put('/:id', exigirGerente, (req, res) => {
   const existente = db.prepare('SELECT * FROM padroes_escala WHERE id = ?').get(id) as PadraoLinha | undefined;
   if (!existente) throw naoEncontrado('Padrão não encontrado.');
   const dados = esquemaPadrao.parse(req.body);
-  validarCiclo(dados.ciclo, buscarTurnos());
-  db.prepare("UPDATE padroes_escala SET nome = ?, ciclo_json = ?, atualizado_em = datetime('now', 'localtime') WHERE id = ?").run(
-    dados.nome,
-    JSON.stringify(dados.ciclo),
-    id,
-  );
+  validarCiclo(dados.ciclo, buscarTurnos(), dados.domingoFolgaN);
+  db.prepare(
+    "UPDATE padroes_escala SET nome = ?, ciclo_json = ?, domingo_folga_n = ?, atualizado_em = datetime('now', 'localtime') WHERE id = ?",
+  ).run(dados.nome, JSON.stringify(dados.ciclo), dados.domingoFolgaN, id);
   // SDD RFP-03: a edição vale daqui pra frente — as projeções futuras são refeitas.
+  reprojetarPadrao(id);
   const atualizado = db.prepare('SELECT * FROM padroes_escala WHERE id = ?').get(id) as PadraoLinha;
   res.json({ padrao: apresentar(atualizado, buscarTurnos(), new Map()) });
 });
@@ -152,11 +163,15 @@ rotasPadroes.post('/:id/alternar-ativo', exigirGerente, (req, res) => {
 rotasPadroes.post('/previsualizar', exigirGerente, (req, res) => {
   const dados = esquemaPadrao.extend({ dataInicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(req.body);
   const turnos = buscarTurnos();
-  validarCiclo(dados.ciclo, turnos);
-  const dias = dados.ciclo.map((dia, i) => ({
-    data: somarDias(dados.dataInicio, i),
-    tipo: dia.tipo,
-    turno: dia.tipo === 'turno' ? turnos.get(dia.turnoId!)?.nome ?? null : null,
-  }));
+  validarCiclo(dados.ciclo, turnos, dados.domingoFolgaN);
+  const dias = dados.ciclo.map((dia, i) => {
+    const data = somarDias(dados.dataInicio, i);
+    const folgaDominical = dia.tipo === 'turno' && ehDomingo(data) && domingoDeFolga(dados.dataInicio, dados.domingoFolgaN, data);
+    return {
+      data,
+      tipo: folgaDominical ? 'folga' : dia.tipo,
+      turno: !folgaDominical && dia.tipo === 'turno' ? turnos.get(dia.turnoId!)?.nome ?? null : null,
+    };
+  });
   res.json({ dias });
 });

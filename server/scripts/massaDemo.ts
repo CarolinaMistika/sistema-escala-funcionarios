@@ -60,12 +60,14 @@ const turnoComercial = Number(inserirTurno.run('Comercial', '08:00', '12:00', '1
 const turnoNoite = Number(inserirTurno.run('Meio período noite', '19:00', null, null, '23:00', '#b45309').lastInsertRowid);
 
 // ---------- padrões de escala ----------
-const inserirPadrao = db.prepare('INSERT INTO padroes_escala (nome, ciclo_json) VALUES (?, ?)');
+const inserirPadrao = db.prepare('INSERT INTO padroes_escala (nome, ciclo_json, domingo_folga_n) VALUES (?, ?, ?)');
 const ciclo = (dias: ({ t: number } | null)[]) => JSON.stringify(dias.map((d) => (d ? { tipo: 'turno', turnoId: d.t } : { tipo: 'folga' })));
-const padrao6x1M = Number(inserirPadrao.run('6x1 Manhã', ciclo([{ t: turnoManha }, { t: turnoManha }, { t: turnoManha }, { t: turnoManha }, { t: turnoManha }, { t: turnoManha }, null])).lastInsertRowid);
-const padrao6x1T = Number(inserirPadrao.run('6x1 Tarde', ciclo([{ t: turnoTarde }, { t: turnoTarde }, { t: turnoTarde }, { t: turnoTarde }, { t: turnoTarde }, { t: turnoTarde }, null])).lastInsertRowid);
-const padrao5x2C = Number(inserirPadrao.run('5x2 Comercial', ciclo([{ t: turnoComercial }, { t: turnoComercial }, { t: turnoComercial }, { t: turnoComercial }, { t: turnoComercial }, null, null])).lastInsertRowid);
-const padrao6x1N = Number(inserirPadrao.run('6x1 Meio período', ciclo([{ t: turnoNoite }, { t: turnoNoite }, { t: turnoNoite }, { t: turnoNoite }, { t: turnoNoite }, { t: turnoNoite }, null])).lastInsertRowid);
+// domingo_folga_n: a cada quantos domingos a folga cai no domingo (Lei 10.101/2000: mínimo 1 a cada 3).
+// 6x1 → a cada 3 domingos (mínimo legal); 5x2 comercial → todo domingo já é folga.
+const padrao6x1M = Number(inserirPadrao.run('6x1 Manhã', ciclo([{ t: turnoManha }, { t: turnoManha }, { t: turnoManha }, { t: turnoManha }, { t: turnoManha }, { t: turnoManha }, null]), 3).lastInsertRowid);
+const padrao6x1T = Number(inserirPadrao.run('6x1 Tarde', ciclo([{ t: turnoTarde }, { t: turnoTarde }, { t: turnoTarde }, { t: turnoTarde }, { t: turnoTarde }, { t: turnoTarde }, null]), 3).lastInsertRowid);
+const padrao5x2C = Number(inserirPadrao.run('5x2 Comercial', ciclo([{ t: turnoComercial }, { t: turnoComercial }, { t: turnoComercial }, { t: turnoComercial }, { t: turnoComercial }, null, null]), 1).lastInsertRowid);
+const padrao6x1N = Number(inserirPadrao.run('6x1 Meio período', ciclo([{ t: turnoNoite }, { t: turnoNoite }, { t: turnoNoite }, { t: turnoNoite }, { t: turnoNoite }, { t: turnoNoite }, null]), 3).lastInsertRowid);
 
 // ---------- feriados (datas fixas nacionais, ano atual e próximo) ----------
 const inserirFeriado = db.prepare('INSERT OR IGNORE INTO feriados (data, nome, fecha, anual) VALUES (?, ?, 1, 1)');

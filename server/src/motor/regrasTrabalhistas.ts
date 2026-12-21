@@ -34,7 +34,7 @@ export interface LimitesJornada {
 }
 
 export interface Violacao {
-  codigo: 'JORNADA_DIARIA' | 'JORNADA_SEMANAL' | 'INTERJORNADA' | 'FOLGA_SEMANAL';
+  codigo: 'JORNADA_DIARIA' | 'JORNADA_SEMANAL' | 'INTERJORNADA' | 'FOLGA_SEMANAL' | 'FOLGA_DOMINICAL';
   mensagem: string;
   /** Data ligada à violação, quando faz sentido. */
   data?: string;
@@ -100,6 +100,25 @@ function inicioSemana(data: string): string {
   return somarDias(data, -volta);
 }
 
+export function ehDomingo(data: string): boolean {
+  return new Date(diaParaMs(data)).getUTCDay() === 0;
+}
+
+/**
+ * Comércio: folga dominical a cada N domingos contados a partir de
+ * `inicio` (a âncora da escala). O primeiro domingo >= inicio é o nº 1... 
+ * na verdade o índice 0: a cada N domingos o N-ésimo, 2N-ésimo etc. folga.
+ * n=1: todo domingo; n=3: um domingo a cada três (mínimo legal).
+ */
+export function domingoDeFolga(inicio: string, aCadaN: number, data: string): boolean {
+  if (aCadaN <= 0 || !ehDomingo(data)) return false;
+  let primeiro = inicio;
+  while (!ehDomingo(primeiro)) primeiro = somarDias(primeiro, 1);
+  if (data < primeiro) return false;
+  const indice = (diaParaMs(data) - diaParaMs(primeiro)) / (7 * 86400000);
+  return indice % aCadaN === 0;
+}
+
 /**
  * Valida a sequência de dias. Os dias devem vir em ordem; dias ausentes na
  * lista contam como folga (não-trabalhados) para a folga semanal.
@@ -154,6 +173,25 @@ export function validarSequencia(dias: DiaPlanejado[], limites: LimitesJornada =
           mensagem: `A sequência chega a ${seguidos} dias seguidos de trabalho em ${formatarData(data)}. Toda semana precisa de pelo menos 1 folga.`,
         });
         break; // basta a primeira ocorrência
+      }
+    }
+  }
+
+  // --- folga dominical: em toda janela de 3 domingos seguidos, ≥1 de folga ---
+  // (Lei 10.101/2000, art. 6º, parágrafo único — comércio: o repouso cai num
+  // domingo pelo menos uma vez a cada 3 semanas; Súmula 146 do TST.)
+  {
+    const domingos = dias.filter((d) => ehDomingo(d.data)).sort((a, b) => a.data.localeCompare(b.data));
+    let seguidosTrabalhando = 0;
+    for (const domingo of domingos) {
+      seguidosTrabalhando = domingo.trabalha && domingo.turno ? seguidosTrabalhando + 1 : 0;
+      if (seguidosTrabalhando >= 3) {
+        violacoes.push({
+          codigo: 'FOLGA_DOMINICAL',
+          data: domingo.data,
+          mensagem: `São ${seguidosTrabalhando} domingos seguidos de trabalho até ${formatarData(domingo.data)}. Pela lei do comércio, a folga precisa cair no domingo pelo menos 1 vez a cada 3 semanas.`,
+        });
+        break;
       }
     }
   }

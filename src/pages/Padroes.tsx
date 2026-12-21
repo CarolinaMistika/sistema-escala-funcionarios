@@ -57,6 +57,7 @@ export default function Padroes() {
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [editando, setEditando] = useState<Padrao | null>(null);
   const [nome, setNome] = useState('');
+  const [domingoFolgaN, setDomingoFolgaN] = useState('0');
   const [ciclo, setCiclo] = useState<DiaCiclo[]>([]);
   const [turnoEscolhido, setTurnoEscolhido] = useState('');
   const [erro, setErro] = useState('');
@@ -85,7 +86,7 @@ export default function Padroes() {
     setErro('');
     setDetalheErro('');
     try {
-      const corpo = { nome, ciclo };
+      const corpo = { nome, ciclo, domingoFolgaN: Number(domingoFolgaN) };
       if (editando) {
         await api.put(`/api/padroes/${editando.id}`, corpo);
         anunciar(`Padrão ${nome} atualizado.`);
@@ -95,6 +96,7 @@ export default function Padroes() {
       }
       setEditando(null);
       setNome('');
+      setDomingoFolgaN('0');
       setCiclo([]);
       carregar();
     } catch (e) {
@@ -107,6 +109,7 @@ export default function Padroes() {
   const iniciarEdicao = (p: Padrao) => {
     setEditando(p);
     setNome(p.nome);
+    setDomingoFolgaN(String(p.domingoFolgaN ?? 0));
     setCiclo(p.ciclo.map((d) => (d.tipo === 'folga' ? { tipo: 'folga' } : { tipo: 'turno', turnoId: d.turnoId })));
     setErro('');
     setDetalheErro('');
@@ -173,6 +176,24 @@ export default function Padroes() {
           </Button>
         </div>
 
+        <div className="mt-4 w-80 max-w-full">
+          <Select
+            rotulo="Folga no domingo"
+            opcoes={[
+              { valor: '0', rotulo: 'Só quando o ciclo cair no domingo' },
+              { valor: '1', rotulo: 'Todo domingo' },
+              { valor: '2', rotulo: 'A cada 2 domingos' },
+              { valor: '3', rotulo: 'A cada 3 domingos (mínimo da lei)' },
+            ]}
+            value={domingoFolgaN}
+            onChange={(e) => setDomingoFolgaN(e.target.value)}
+          />
+          <p className="mt-1 text-sm text-gray-600">
+            Lei do comércio: a folga precisa cair no domingo pelo menos 1 vez a cada 3 semanas. O sistema bloqueia
+            escala com 3 domingos seguidos de trabalho.
+          </p>
+        </div>
+
         <div className="mt-4">
           <p className="mb-2 text-base text-gray-600">
             Sequência do ciclo: {trabalhos} dia(s) de trabalho e {folgas} folga(s), depois repete.
@@ -188,7 +209,7 @@ export default function Padroes() {
             {editando ? 'Salvar alterações' : 'Cadastrar padrão'}
           </Button>
           {editando && (
-            <Button variante="secundario" onClick={() => { setEditando(null); setNome(''); setCiclo([]); setErro(''); setDetalheErro(''); }}>
+            <Button variante="secundario" onClick={() => { setEditando(null); setNome(''); setDomingoFolgaN('0'); setCiclo([]); setErro(''); setDetalheErro(''); }}>
               Cancelar edição
             </Button>
           )}
@@ -205,6 +226,11 @@ export default function Padroes() {
             <p className="text-base text-gray-600">
               {p.diasTrabalho} trabalho × {p.diasFolga} folga · {p.totalFuncionarios} funcionário(s) neste padrão
             </p>
+            {p.domingoFolgaN > 0 && (
+              <p className="mt-1 inline-block rounded-lg bg-amber-100 px-2 py-0.5 text-sm font-semibold text-amber-800">
+                Folga no domingo {p.domingoFolgaN === 1 ? 'todo domingo' : `a cada ${p.domingoFolgaN} domingos`}
+              </p>
+            )}
             <ol className="mt-3 flex flex-wrap gap-1.5" aria-label="Ciclo">
               {p.ciclo.map((d, i) => (
                 <li

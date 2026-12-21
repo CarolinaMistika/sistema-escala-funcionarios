@@ -475,7 +475,7 @@ Sino de notificações + interruptor de voz sempre no topo.
 Decisões provisórias já aplicadas no código (revisar com o usuário):
 
 1. **Ordem dos substitutos sugeridos**: ~~aberto~~ → **decisão provisória**: ordenado por quem tem menos horas previstas nas 2 semanas ao redor do dia (`cobertura.ts`).
-2. **DSR**: ~~aberto~~ → **decisão provisória**: implementado como "nenhuma janela de 7 dias corridos sem folga" (rodízio livre, sem preferência obrigatória de domingo). Se a empresa exigir domingo de folga periódico, vira configuração nova.
+2. **DSR**: ~~aberto~~ → **revisado**: duas regras bloqueantes — (a) nenhuma janela de 7 dias corridos sem folga e (b) **folga dominical**: nenhuma sequência de 3 domingos seguidos de trabalho (Lei 10.101/2000, art. 6º, parágrafo único — comércio; Súmula 146 do TST). O padrão de escala ganhou o campo `domingo_folga_n` (a cada quantos domingos a folga cai no domingo, máx. 3); o gerador força folga nesses domingos e o validador barra violação também em ajuste manual e cobertura.
 3. **GPS**: evoluir para raio obrigatório depois? (por enquanto só registra) — segue aberto, evolução futura.
 4. **Foto do funcionário**: ~~aberto~~ → **decisão provisória**: coluna `foto` existe no banco e `fotoUrl` na API, mas upload não está na v1.
 5. **Auditoria**: ~~aberto~~ → **decisão provisória**: fora da v1; a origem (`padrao`/`manual`/`cobertura`) e `registrado_por`/`marcado_por`/`respondido_por` já cobrem o essencial.

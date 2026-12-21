@@ -230,6 +230,16 @@ const migracoes: Migracao[] = [
       ALTER TABLE funcionarios ADD COLUMN extras_diarios_max_min INTEGER NOT NULL DEFAULT 120;
     `,
   },
+  {
+    versao: 3,
+    nome: 'padrao-folga-dominical',
+    // A cada quantos domingos o padrão garante folga dominical (Lei
+    // 10.101/2000, art. 6º: no mínimo 1 a cada 3). 0 = sem folga dominical
+    // programada pelo padrão (o validador CLT barra violação do mesmo jeito).
+    sql: `
+      ALTER TABLE padroes_escala ADD COLUMN domingo_folga_n INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 export function executarMigracoes(): void {
