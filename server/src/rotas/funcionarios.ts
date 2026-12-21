@@ -197,16 +197,34 @@ rotasFuncionarios.post('/:id/ferias', exigirGerente, (req, res) => {
     .get(f.id, dados.dataInicio, dados.dataFim) as { total: number };
   if (conflito.total > 0) throw new ErroNegocio(409, 'CONFLITO', 'Já existem férias registradas nesse período.');
 
+  let buracos = 0;
   const transacao = db.transaction(() => {
     db.prepare("INSERT INTO ferias (funcionario_id, data_inicio, data_fim, origem) VALUES (?, ?, ?, 'admin')").run(
       f.id,
       dados.dataInicio,
       dados.dataFim,
     );
+    // Dias trabalhados viram buraco de cobertura; folgas só ganham o rótulo.
+    const dias = db
+      .prepare('SELECT id, status FROM escala_dias WHERE funcionario_id = ? AND data BETWEEN ? AND ?')
+      .all(f.id, dados.dataInicio, dados.dataFim) as { id: number; status: string }[];
+    for (const dia of dias) {
+      if (dia.status === 'trabalha') {
+        db.prepare("UPDATE escala_dias SET status = 'sem_cobertura', ausencia_tipo = 'ferias', atualizado_em = datetime('now', 'localtime') WHERE id = ?").run(dia.id);
+        buracos++;
+      }
+    }
+    // reaplicarMarcadores respeita 'sem_cobertura' e rotula as folgas como 'ferias'.
     reaplicarMarcadores(f.id, dados.dataInicio, dados.dataFim);
   });
   transacao();
-  res.status(201).json({ ok: true });
+  if (buracos > 0) {
+    notificarGestao('sem_cobertura', 'Férias lançadas com buracos', `Férias de ${f.nome}: ${buracos} dia(s) ficaram sem cobertura.`, {
+      funcionarioId: f.id,
+      buracos,
+    });
+  }
+  res.status(201).json({ ok: true, buracos });
 });
 
 rotasFuncionarios.get('/:id/ferias', exigirGerente, (req, res) => {

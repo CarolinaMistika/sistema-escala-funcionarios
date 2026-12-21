@@ -48,3 +48,28 @@ self.addEventListener('fetch', (evento) => {
       ),
   );
 });
+
+// Notificação push: o servidor manda { titulo, texto, url }.
+self.addEventListener('push', (evento) => {
+  const dados = evento.data ? evento.data.json() : {};
+  evento.waitUntil(
+    self.registration.showNotification(dados.titulo || 'Escala de Funcionários', {
+      body: dados.texto || '',
+      icon: '/icones/icone-192.png',
+      badge: '/icones/icone-192.png',
+      data: { url: dados.url || '/' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (evento) => {
+  evento.notification.close();
+  const url = evento.notification.data?.url || '/';
+  evento.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientes) => {
+      const aberto = clientes.find((c) => c.url.includes(self.location.origin));
+      if (aberto) return aberto.focus();
+      return self.clients.openWindow(url);
+    }),
+  );
+});

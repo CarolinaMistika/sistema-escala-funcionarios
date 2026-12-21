@@ -1,7 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, LogOut, Menu, Palette, Settings, Users, X } from 'lucide-react';
+import {
+  Bell,
+  CalendarDays,
+  ChartColumn,
+  CheckCheck,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  FileText,
+  Fingerprint,
+  LogOut,
+  Menu,
+  Palette,
+  PartyPopper,
+  Repeat,
+  Settings,
+  Users,
+  X,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api } from '../services/api';
 import { falar } from '../services/fala';
@@ -26,18 +44,38 @@ interface GrupoMenu {
 const GESTAO = ['admin', 'gerente'] as const;
 const ADMIN = ['admin'] as const;
 
-// O menu cresce conforme as fases do SDD entregam as telas (escala,
-// funcionários, aprovações, ponto, análise...). Por ora só o que existe.
 const GRUPOS: GrupoMenu[] = [
   {
-    titulo: 'Operação',
+    titulo: 'Meu dia a dia',
     itens: [
+      { rotulo: 'Marcar ponto', fala: 'Marcar ponto do dia com localização', caminho: '/ponto', icone: Fingerprint, papeis: ['funcionario'] },
       { rotulo: 'Minha escala', fala: 'Minha escala no calendário', caminho: '/minha-escala', icone: CalendarDays, papeis: ['funcionario'] },
+      { rotulo: 'Meu ponto', fala: 'Histórico das minhas batidas', caminho: '/meu-ponto', icone: ClipboardList, papeis: ['funcionario'] },
+      { rotulo: 'Solicitações', fala: 'Avisar falta, enviar atestado ou pedir férias', caminho: '/solicitacoes', icone: FileText, papeis: ['funcionario'] },
+    ],
+  },
+  {
+    titulo: 'Gestão',
+    itens: [
+      { rotulo: 'Escala', fala: 'Escala da equipe, ajustes e coberturas', caminho: '/escala', icone: CalendarDays, papeis: [...GESTAO] },
+      { rotulo: 'Aprovações', fala: 'Faltas, atestados e férias esperando resposta', caminho: '/aprovacoes', icone: CheckCheck, papeis: [...GESTAO] },
+      { rotulo: 'Ponto da equipe', fala: 'Batidas do dia e correções', caminho: '/ponto-equipe', icone: ClipboardCheck, papeis: [...GESTAO] },
+      { rotulo: 'Análise', fala: 'Análise de presença e faltas', caminho: '/analise', icone: ChartColumn, papeis: [...GESTAO] },
+    ],
+  },
+  {
+    titulo: 'Cadastros',
+    itens: [
+      { rotulo: 'Funcionários', fala: 'Cadastro de funcionários', caminho: '/funcionarios', icone: Users, papeis: [...GESTAO] },
+      { rotulo: 'Turnos', fala: 'Modelos de horário', caminho: '/turnos', icone: Clock, papeis: [...GESTAO] },
+      { rotulo: 'Padrões de escala', fala: 'Ciclos como 6 por 1 e 5 por 2', caminho: '/padroes', icone: Repeat, papeis: [...GESTAO] },
+      { rotulo: 'Feriados', fala: 'Feriados e dias que a loja fecha', caminho: '/feriados', icone: PartyPopper, papeis: [...GESTAO] },
     ],
   },
   {
     titulo: 'Sistema',
     itens: [
+      { rotulo: 'Notificações', fala: 'Avisos de escala, aprovações e ponto', caminho: '/notificacoes', icone: Bell },
       { rotulo: 'Usuários', fala: 'Usuários do sistema', caminho: '/usuarios', icone: Users, papeis: [...ADMIN] },
       { rotulo: 'Cores do sistema', fala: 'Cores do sistema', caminho: '/aparencia', icone: Palette, papeis: [...ADMIN] },
       { rotulo: 'Configurações', fala: 'Configurações da empresa', caminho: '/configuracoes', icone: Settings, papeis: [...GESTAO] },
@@ -77,6 +115,23 @@ export function LayoutSistema({ usuario, children }: { usuario: UsuarioLogado | 
     ...grupo,
     itens: grupo.itens.filter((i) => !i.papeis || i.papeis.includes(papel)),
   })).filter((grupo) => grupo.itens.length > 0);
+
+  // Sino: contagem de notificações não lidas, atualizada a cada minuto.
+  const [naoLidas, setNaoLidas] = useState(0);
+  useEffect(() => {
+    let ativo = true;
+    const ler = () =>
+      api
+        .get<{ total: number }>('/api/notificacoes/nao-lidas')
+        .then((r) => ativo && setNaoLidas(r.total))
+        .catch(() => {});
+    ler();
+    const timer = setInterval(ler, 60_000);
+    return () => {
+      ativo = false;
+      clearInterval(timer);
+    };
+  }, [pathname]);
 
   return (
     <div className="flex min-h-screen bg-gray-50">
@@ -128,6 +183,19 @@ export function LayoutSistema({ usuario, children }: { usuario: UsuarioLogado | 
           <p className="min-w-0 truncate text-base text-blue-100">
             Olá, <strong className="text-white">{usuario?.nome.split(' ')[0]}</strong>
           </p>
+          <Link
+            to="/notificacoes"
+            aria-label={`Notificações${naoLidas > 0 ? `, ${naoLidas} não lidas` : ''}`}
+            onFocus={() => falar(`Notificações${naoLidas > 0 ? `, ${naoLidas} não lidas` : ''}`)}
+            className="relative rounded-lg p-2 text-white hover:bg-blue-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-white"
+          >
+            <Bell size={22} aria-hidden="true" />
+            {naoLidas > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white" aria-hidden="true">
+                {naoLidas > 99 ? '99' : naoLidas}
+              </span>
+            )}
+          </Link>
           <button
             type="button"
             onClick={sair}
