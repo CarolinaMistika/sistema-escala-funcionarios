@@ -59,6 +59,7 @@ function caminhoLivre(req: express.Request): boolean {
   if (p === '/api/saude') return true;
   if (p.startsWith('/api/auth/')) return true;
   if (p === '/api/configuracoes/tema' && req.method === 'GET') return true;
+  if (p === '/api/configuracoes/login-fundo' && req.method === 'GET') return true;
   return false;
 }
 

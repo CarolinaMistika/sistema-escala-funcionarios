@@ -1,0 +1,34 @@
+
+> sistema-escala-funcionarios@0.0.0 dev:server
+> tsx watch server/src/index.ts
+
+Migração 1 (esquema-inicial) aplicada.
+Migração 2 (funcionario-teto-extras) aplicada.
+[backup] Cópia de hoje (2026-12-21) já existe em: C:\Users\carol\OneDrive\Backups Escala Funcionários
+[push] Chaves VAPID geradas e salvas nas configurações.
+Sistema de escala rodando em http://localhost:3001 (sem HTTPS)
+11:14:56 [tsx] change in ./server\src\rotas\configuracoes.ts Restarting...
+[backup] Cópia de hoje (2026-12-21) já existe em: C:\Users\carol\OneDrive\Backups Escala Funcionários
+node:events:496
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: listen EADDRINUSE: address already in use 0.0.0.0:3001
+    at Server.setupListenHandle [as _listen2] (node:net:1907:16)
+    at listenInCluster (node:net:1964:12)
+    at node:net:2170:7
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21)
+Emitted 'error' event on Server instance at:
+    at emitErrorNT (node:net:1943:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '0.0.0.0',
+  port: 3001
+}
+
+Node.js v22.11.0
+11:15:59 [tsx] change in ./server\src\index.ts Rerunning...
+[backup] Cópia de hoje (2026-12-21) já existe em: C:\Users\carol\OneDrive\Backups Escala Funcionários
+Sistema de escala rodando em http://localhost:3001 (sem HTTPS)

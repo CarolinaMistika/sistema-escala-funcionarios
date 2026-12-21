@@ -31,13 +31,24 @@ export default function Login() {
   const [entrando, setEntrando] = useState(false);
 
   const [criacaoConcluida, setCriacaoConcluida] = useState<ResultadoCriacao | null>(null);
+  const [fundo, setFundo] = useState('/fundo-login.svg');
 
   useEffect(() => {
     api
       .get<{ precisa: boolean }>('/api/auth/precisa-primeiro-usuario')
       .then((r) => setPrecisaPrimeiro(r.precisa))
       .catch(() => setPrecisaPrimeiro(false));
+    api
+      .get<{ fundo: string | null }>('/api/configuracoes/login-fundo')
+      .then((r) => setFundo(r.fundo ?? '/fundo-login.svg'))
+      .catch(() => {});
   }, []);
+
+  const estiloFundo: React.CSSProperties = {
+    backgroundImage: `url("${fundo}")`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+  };
 
   const entrar = async (evento: React.FormEvent) => {
     evento.preventDefault();
@@ -87,7 +98,7 @@ export default function Login() {
   // Após criar usuário: QR do autenticador + código de recuperação.
   if (criacaoConcluida) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-blue-900 px-4 py-8">
+      <main className="flex min-h-screen items-center justify-center bg-blue-900 px-4 py-8" style={estiloFundo}>
         <div className="flex w-full max-w-lg flex-col gap-5 rounded-2xl bg-white p-8 shadow-xl">
           <h1 className="text-center text-2xl font-bold text-gray-800">Usuário criado!</h1>
 
@@ -110,7 +121,7 @@ export default function Login() {
 
   if (precisaPrimeiro === null) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-blue-900">
+      <main className="flex min-h-screen items-center justify-center bg-blue-900" style={estiloFundo}>
         <p className="text-2xl text-white">Carregando...</p>
       </main>
     );
@@ -119,7 +130,7 @@ export default function Login() {
   // Primeiro acesso: criação do administrador.
   if (precisaPrimeiro) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-blue-900 px-4 py-8">
+      <main className="flex min-h-screen items-center justify-center bg-blue-900 px-4 py-8" style={estiloFundo}>
         <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
           <h1 className="text-center text-3xl font-bold text-gray-800">Escala de Funcionários</h1>
           <p className="mt-2 text-center text-lg text-gray-600">Primeiro acesso: crie o usuário do dono.</p>
@@ -149,7 +160,7 @@ export default function Login() {
 
   // Login normal.
   return (
-    <main className="flex min-h-screen items-center justify-center bg-blue-900 px-4 py-8">
+    <main className="flex min-h-screen items-center justify-center bg-blue-900 px-4 py-8" style={estiloFundo}>
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
         <h1 className="text-center text-3xl font-bold text-gray-800">Escala de Funcionários</h1>
         <p className="mt-2 text-center text-lg text-gray-600">Entre com o seu usuário</p>

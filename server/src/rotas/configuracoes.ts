@@ -64,3 +64,31 @@ rotasConfiguracoes.put('/tema', exigirAdmin, (req, res) => {
   db.prepare("INSERT INTO configuracoes (chave, valor) VALUES ('tema_cores', ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor").run(JSON.stringify(dados.cores));
   res.json(dados);
 });
+
+/**
+ * Imagem de fundo da tela de entrada. Guardada em base64 (data URL) nas
+ * configurações — entra no backup junto com o banco. Nula = imagem padrão.
+ * O GET é público porque a tela de entrada aparece antes do login.
+ */
+rotasConfiguracoes.get('/login-fundo', (_req, res) => {
+  const linha = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'login_fundo'").get() as { valor: string } | undefined;
+  res.json({ fundo: linha?.valor ?? null });
+});
+
+const esquemaLoginFundo = z.object({
+  imagem: z
+    .string()
+    .regex(/^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,/, 'Envie uma imagem PNG, JPG, WEBP ou SVG.')
+    .max(7_000_000, 'A imagem é muito grande. Use uma imagem de até 5 MB.'),
+});
+
+rotasConfiguracoes.put('/login-fundo', exigirAdmin, (req, res) => {
+  const dados = esquemaLoginFundo.parse(req.body);
+  db.prepare("INSERT INTO configuracoes (chave, valor) VALUES ('login_fundo', ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor").run(dados.imagem);
+  res.json({ fundo: dados.imagem });
+});
+
+rotasConfiguracoes.delete('/login-fundo', exigirAdmin, (_req, res) => {
+  db.prepare("DELETE FROM configuracoes WHERE chave = 'login_fundo'").run();
+  res.json({ fundo: null });
+});
